@@ -5,7 +5,7 @@ import warnings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.db.models.fields.files import FieldFile
-from django.utils.encoding import force_text
+from django.utils.encoding import force_str as force_text
 from django.utils.functional import Promise
 
 from elasticsearch_dsl.field import (
@@ -31,10 +31,10 @@ from .exceptions import VariableLookupError
 class DEDField(Field):
     def __init__(self, attr=None, **kwargs):
         super(DEDField, self).__init__(**kwargs)
-        self._path = attr.split('.') if attr else []
+        self._path = attr.split(".") if attr else []
 
     def __setattr__(self, key, value):
-        if key == 'get_value_from_instance':
+        if key == "get_value_from_instance":
             self.__dict__[key] = value
         else:
             super(DEDField, self).__setattr__(key, value)
@@ -50,10 +50,7 @@ class DEDField(Field):
         for attr in self._path:
             try:
                 instance = instance[attr]
-            except (
-                TypeError, AttributeError,
-                KeyError, ValueError, IndexError
-            ):
+            except (TypeError, AttributeError, KeyError, ValueError, IndexError):
                 try:
                     instance = getattr(instance, attr)
                 except ObjectDoesNotExist:
@@ -61,10 +58,7 @@ class DEDField(Field):
                 except (TypeError, AttributeError):
                     try:
                         instance = instance[int(attr)]
-                    except (
-                        IndexError, ValueError,
-                        KeyError, TypeError
-                    ):
+                    except (IndexError, ValueError, KeyError, TypeError):
                         raise VariableLookupError(
                             "Failed lookup for key [{}] in "
                             "{!r}".format(attr, instance)
@@ -91,7 +85,7 @@ class ObjectField(DEDField, Object):
     def _get_inner_field_data(self, obj, field_value_to_ignore=None):
         data = {}
 
-        if hasattr(self, 'properties'):
+        if hasattr(self, "properties"):
             for name, field in self.properties.to_dict().items():
                 if not isinstance(field, DEDField):
                     continue
@@ -99,20 +93,18 @@ class ObjectField(DEDField, Object):
                 if field._path == []:
                     field._path = [name]
 
-                data[name] = field.get_value_from_instance(
-                    obj, field_value_to_ignore
-                )
+                data[name] = field.get_value_from_instance(obj, field_value_to_ignore)
         else:
-            for name, field in self._doc_class._doc_type.mapping.properties._params.get('properties', {}).items(): # noqa
+            for name, field in self._doc_class._doc_type.mapping.properties._params.get(
+                "properties", {}
+            ).items():  # noqa
                 if not isinstance(field, DEDField):
                     continue
 
                 if field._path == []:
                     field._path = [name]
 
-                data[name] = field.get_value_from_instance(
-                    obj, field_value_to_ignore
-                )
+                data[name] = field.get_value_from_instance(obj, field_value_to_ignore)
 
         return data
 
@@ -126,7 +118,8 @@ class ObjectField(DEDField, Object):
         if isinstance(objs, collections.Iterable):
             return [
                 self._get_inner_field_data(obj, field_value_to_ignore)
-                for obj in objs if obj != field_value_to_ignore
+                for obj in objs
+                if obj != field_value_to_ignore
             ]
 
         return self._get_inner_field_data(objs, field_value_to_ignore)
@@ -203,11 +196,12 @@ class ShortField(DEDField, Short):
 class FileFieldMixin(object):
     def get_value_from_instance(self, instance, field_value_to_ignore=None):
         _file = super(FileFieldMixin, self).get_value_from_instance(
-            instance, field_value_to_ignore)
+            instance, field_value_to_ignore
+        )
 
         if isinstance(_file, FieldFile):
-            return _file.url if _file else ''
-        return _file if _file else ''
+            return _file.url if _file else ""
+        return _file if _file else ""
 
 
 # ES5+ has text types Keyword and Text, ES2 has type String.
@@ -222,24 +216,23 @@ try:
 
     class StringField(DEDField, Text):
         warnings.warn(
-            'StringField is deprecated in Elasticsearch 5 and removed in '
-            'Elasticsearch 6. Please use TextField and KeywordField instead.',
-            DeprecationWarning
+            "StringField is deprecated in Elasticsearch 5 and removed in "
+            "Elasticsearch 6. Please use TextField and KeywordField instead.",
+            DeprecationWarning,
         )
 
     class FileField(FileFieldMixin, DEDField, Text):
         pass
-
 
 except ImportError:
     from elasticsearch_dsl.field import String
 
     class KeywordField(DEDField, String):
         def __init__(self, **kwargs):
-            if 'index' not in kwargs or kwargs['index'] is True:
+            if "index" not in kwargs or kwargs["index"] is True:
                 # Unless a custom 'index' setting was provided, create the
                 # Keyword field as a "not_analyzed" field.
-                kwargs['index'] = 'not_analyzed'
+                kwargs["index"] = "not_analyzed"
             super(KeywordField, self).__init__(**kwargs)
 
     class TextField(DEDField, String):
@@ -258,13 +251,14 @@ try:
 
     class AttachmentField(DEDField, Attachment):
         pass
+
 except ImportError:
     from elasticsearch_dsl.field import Text
 
     class AttachmentField(DEDField, Text):
-        name = 'attachment'
+        name = "attachment"
         warnings.warn(
-            'AttachmentField is deprecated in Elasticsearch 5 and removed in '
-            'Elasticsearch 6.',
-            DeprecationWarning
+            "AttachmentField is deprecated in Elasticsearch 5 and removed in "
+            "Elasticsearch 6.",
+            DeprecationWarning,
         )
